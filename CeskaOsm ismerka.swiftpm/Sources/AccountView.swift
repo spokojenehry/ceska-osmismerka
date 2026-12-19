@@ -8,12 +8,18 @@ struct AccountView: View {
     @State private var message = "Účty používají stejný Supabase projekt jako webová osmisměrka."
     @State private var isWorking = false
     @State private var captchaAction: CaptchaAction?
+    @FocusState private var emailFocused: Bool
+
+    private var normalizedEmail: String {
+        email.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     var body: some View {
         Form {
             Section("Pokračovat jako host") {
                 Text("Hostovský účet se uloží do stejného systému jako na webu. Rozehrané úrovně se pak mohou synchronizovat mezi zařízeními.")
                 Button {
+                    emailFocused = false
                     captchaAction = .guest
                 } label: {
                     Label("Vytvořit / obnovit hostovský účet", systemImage: "person.crop.circle.badge.checkmark")
@@ -23,24 +29,32 @@ struct AccountView: View {
 
             Section("Stávající účet") {
                 TextField("E-mail", text: $email)
+                    .focused($emailFocused)
                     .keyboardType(.emailAddress)
                     .textContentType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .textFieldStyle(.roundedBorder)
+                    .submitLabel(.done)
+                    .disabled(isWorking || codeRequested)
+                    .accessibilityIdentifier("account.email")
 
                 if codeRequested {
                     TextField("Jednorázový kód", text: $code)
                         .keyboardType(.numberPad)
                         .textContentType(.oneTimeCode)
+                        .textFieldStyle(.roundedBorder)
+                        .disabled(isWorking)
                     Button("Ověřit kód") {
                         Task { await verifyCode() }
                     }
-                    .disabled(isWorking || code.isEmpty)
+                    .disabled(isWorking || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } else {
                     Button("Poslat přihlašovací kód") {
+                        emailFocused = false
                         captchaAction = .email
                     }
-                    .disabled(isWorking || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(isWorking || !normalizedEmail.contains("@") || !normalizedEmail.contains("."))
                 }
             }
 
@@ -54,16 +68,20 @@ struct AccountView: View {
             Section {
                 Button("Odhlásit") {
                     Task {
+                        isWorking = true
+                        defer { isWorking = false }
                         do {
                             try await SupabaseService.shared.signOut()
                             message = "Odhlášeno."
                             codeRequested = false
+                            code = ""
                         } catch {
                             message = error.localizedDescription
                         }
                     }
                 }
                 .foregroundStyle(.red)
+                .disabled(isWorking)
             }
         }
         .navigationTitle("Účet a synchronizace")
@@ -85,10 +103,7 @@ struct AccountView: View {
                 try await SupabaseService.shared.signInAsGuest(captchaToken: token)
                 message = "Hostovský účet je připraven. Postup se může synchronizovat."
             case .email:
-                try await SupabaseService.shared.requestEmailCode(
-                    email.trimmingCharacters(in: .whitespacesAndNewlines),
-                    captchaToken: token
-                )
+                try await SupabaseService.shared.requestEmailCode(normalizedEmail, captchaToken: token)
                 codeRequested = true
                 message = "Kód jsme poslali na zadanou e-mailovou adresu. Veřejná registrace zůstává vypnutá."
             }
@@ -102,7 +117,7 @@ struct AccountView: View {
         defer { isWorking = false }
         do {
             try await SupabaseService.shared.verifyEmailCode(
-                email.trimmingCharacters(in: .whitespacesAndNewlines),
+                normalizedEmail,
                 code: code.trimmingCharacters(in: .whitespacesAndNewlines)
             )
             message = "Přihlášení proběhlo. Používáš stejný účet jako na webu."
@@ -134,11 +149,52 @@ private struct TurnstileWebView: UIViewRepresentable {
         configuration.userContentController = controller
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.scrollView.isScrollEnabled = false
-        webView.load(URLRequest(url: URL(string: "https://michapoko.github.io/ceska-osmismerka/native-captcha.html")!))
+        webView.loadHTMLString(Self.html, baseURL: URL(string: "https://michapoko.github.io/"))
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+    private static let html = """
+    <!doctype html>
+    <html lang="cs">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+      <style>
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f7f5ef; color: #23364a; font: 16px -apple-system, BlinkMacSystemFont, sans-serif; }
+        main { padding: 24px; text-align: center; }
+        #widget { display: flex; justify-content: center; margin-top: 18px; }
+      </style>
+    </head>
+    <body>
+      <main>
+        <h2>Ověření, že nejsi robot</h2>
+        <p>Dokonči bezpečnostní kontrolu a vrať se do aplikace.</p>
+        <div id="widget"></div>
+      </main>
+      <script>
+        function notify(value) {
+          if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.turnstileToken) {
+            window.webkit.messageHandlers.turnstileToken.postMessage(value);
+          }
+        }
+        function renderWidget() {
+          if (!window.turnstile) { setTimeout(renderWidget, 250); return; }
+          window.turnstile.render("#widget", {
+            sitekey: "0x4AAAAAAGvt4HN-ZeKyKfeo",
+            theme: "light",
+            callback: token => notify(token),
+            "expired-callback": () => notify("expired"),
+            "error-callback": () => notify("expired")
+          });
+        }
+        renderWidget();
+      </script>
+    </body>
+    </html>
+    """
 
     final class Coordinator: NSObject, WKScriptMessageHandler {
         let onToken: (String) -> Void
