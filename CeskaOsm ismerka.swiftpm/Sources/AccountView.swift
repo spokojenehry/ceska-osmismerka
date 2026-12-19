@@ -15,60 +15,90 @@ struct AccountView: View {
     }
 
     var body: some View {
-        Form {
-            Section("Pokračovat jako host") {
-                Text("Hostovský účet se uloží do stejného systému jako na webu. Rozehrané úrovně se pak mohou synchronizovat mezi zařízeními.")
-                Button {
-                    captchaAction = .guest
-                } label: {
-                    Label("Vytvořit / obnovit hostovský účet", systemImage: "person.crop.circle.badge.checkmark")
-                }
-                .disabled(isWorking)
-            }
-
-            Section("Stávající účet") {
-                TextField("E-mail", text: $email)
-                    .focused($emailFieldIsFocused)
-                    .keyboardType(.emailAddress)
-                    .textContentType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled(true)
-                    .textFieldStyle(.roundedBorder)
-                    .submitLabel(.done)
-                    .disabled(isWorking || codeRequested)
-                    .accessibilityLabel("E-mail")
-                    .accessibilityIdentifier("account.email")
-                    .onSubmit {
-                        emailFieldIsFocused = false
-                    }
-
-                if codeRequested {
-                    TextField("Jednorázový kód", text: $code)
-                        .keyboardType(.numberPad)
-                        .textContentType(.oneTimeCode)
-                        .textFieldStyle(.roundedBorder)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Pokračovat jako host")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Hostovský účet se uloží do stejného systému jako na webu. Rozehrané úrovně se pak mohou synchronizovat mezi zařízeními.")
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button {
+                            emailFieldIsFocused = false
+                            captchaAction = .guest
+                        } label: {
+                            Label("Vytvořit / obnovit hostovský účet", systemImage: "person.crop.circle.badge.checkmark")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
                         .disabled(isWorking)
-                    Button("Ověřit kód") {
-                        Task { await verifyCode() }
                     }
-                    .disabled(isWorking || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                } else {
-                    Button("Poslat přihlašovací kód") {
-                        captchaAction = .email
-                    }
-                    .disabled(isWorking || !normalizedEmail.contains("@") || !normalizedEmail.contains("."))
+                    .padding(16)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
                 }
-            }
 
-            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Stávající účet")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                    VStack(spacing: 0) {
+                        TextField("E-mail", text: $email)
+                            .keyboardType(.emailAddress)
+                            .textContentType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled(true)
+                            .submitLabel(.done)
+                            .focused($emailFieldIsFocused)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 52)
+                            .disabled(isWorking || codeRequested)
+                            .accessibilityLabel("E-mail")
+                            .accessibilityIdentifier("account.email")
+                            .onSubmit { emailFieldIsFocused = false }
+
+                        Divider()
+
+                        if codeRequested {
+                            TextField("Jednorázový kód", text: $code)
+                                .keyboardType(.numberPad)
+                                .textContentType(.oneTimeCode)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 52)
+                                .disabled(isWorking)
+                            Divider()
+                            Button("Ověřit kód") {
+                                emailFieldIsFocused = false
+                                Task { await verifyCode() }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .disabled(isWorking || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        } else {
+                            Button("Poslat přihlašovací kód") {
+                                emailFieldIsFocused = false
+                                captchaAction = .email
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .disabled(isWorking || !normalizedEmail.contains("@") || !normalizedEmail.contains("."))
+                        }
+                    }
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                }
+
                 Text(message)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                if isWorking { ProgressView() }
-            }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
 
-            Section {
-                Button("Odhlásit") {
+                if isWorking {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+
+                Button("Odhlásit", role: .destructive) {
+                    emailFieldIsFocused = false
                     Task {
                         isWorking = true
                         defer { isWorking = false }
@@ -82,10 +112,14 @@ struct AccountView: View {
                         }
                     }
                 }
-                .foregroundStyle(.red)
                 .disabled(isWorking)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .padding(.horizontal, 16)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
             }
+            .padding(20)
         }
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Účet a synchronizace")
         .sheet(item: $captchaAction) { action in
             TurnstileWebView { token in
