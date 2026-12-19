@@ -1,6 +1,5 @@
 import SwiftUI
 import WebKit
-import UIKit
 
 struct AccountView: View {
     @State private var email = ""
@@ -27,8 +26,15 @@ struct AccountView: View {
             }
 
             Section("Stávající účet") {
-                EmailAddressField(text: $email, isEnabled: !isWorking && !codeRequested)
-                    .frame(height: 38)
+                TextField("E-mail", text: $email)
+                    .keyboardType(.emailAddress)
+                    .textContentType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .textFieldStyle(.plain)
+                    .submitLabel(.done)
+                    .frame(minHeight: 44)
+                    .disabled(isWorking || codeRequested)
                     .accessibilityIdentifier("account.email")
 
                 if codeRequested {
@@ -120,52 +126,6 @@ struct AccountView: View {
     }
 }
 
-
-/// UIKit-backed email input: reliable software keyboard and hardware-keyboard
-/// input in Swift Playgrounds on iPad, while keeping the value SwiftUI-bound.
-private struct EmailAddressField: UIViewRepresentable {
-    @Binding var text: String
-    let isEnabled: Bool
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeUIView(context: Context) -> UITextField {
-        let field = UITextField(frame: .zero)
-        field.borderStyle = .roundedRect
-        field.placeholder = "E-mail"
-        field.keyboardType = .emailAddress
-        field.textContentType = .emailAddress
-        field.autocapitalizationType = .none
-        field.autocorrectionType = .no
-        field.returnKeyType = .done
-        field.clearButtonMode = .whileEditing
-        field.delegate = context.coordinator
-        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
-        field.text = text
-        field.isEnabled = isEnabled
-        return field
-    }
-
-    func updateUIView(_ field: UITextField, context: Context) {
-        if field.text != text { field.text = text }
-        field.isEnabled = isEnabled
-        context.coordinator.parent = self
-    }
-
-    final class Coordinator: NSObject, UITextFieldDelegate {
-        var parent: EmailAddressField
-        init(_ parent: EmailAddressField) { self.parent = parent }
-
-        @objc func changed(_ sender: UITextField) {
-            parent.text = sender.text ?? ""
-        }
-
-        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-            textField.resignFirstResponder()
-            return true
-        }
-    }
-}
 
 private enum CaptchaAction: String, Identifiable {
     case guest
