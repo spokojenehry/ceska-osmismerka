@@ -100,11 +100,14 @@ private struct MapRegionCard: View {
                     .foregroundStyle(.secondary)
             }
 
-            // A winding trail of numbered stops makes each region a playable
-            // map rather than a plain text list.
-            HStack(spacing: 0) {
-                ForEach(area.levels.indices, id: \.self) { number in
-                    let level = area.levels[number]
+            // Six fixed columns keep every stop inside its region card.
+            // Longer regions (currently ZA MĚSTEM) wrap into a second row.
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 6),
+                alignment: .center,
+                spacing: 8
+            ) {
+                ForEach(area.levels) { level in
                     NavigationLink(value: level) {
                         VStack(spacing: 4) {
                             ZStack {
@@ -114,31 +117,25 @@ private struct MapRegionCard: View {
                                 Circle()
                                     .stroke(colors[index % colors.count], lineWidth: 2)
                                     .frame(width: 34, height: 34)
-                                Text("\(number + 1)")
+                                Text("\(level.sublevel)")
                                     .font(.caption.weight(.bold).monospacedDigit())
                                     .foregroundStyle(colors[index % colors.count])
                             }
                             Text(level.mapLabel ?? level.title)
                                 .font(.system(size: 9, weight: .medium))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.7)
                                 .frame(maxWidth: .infinity)
                                 .foregroundStyle(.primary)
                         }
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.plain)
-                    if number < area.levels.count - 1 {
-                        Rectangle()
-                            .fill(colors[index % colors.count].opacity(0.35))
-                            .frame(height: 2)
-                            .frame(maxWidth: 10)
-                            .padding(.bottom, 15)
-                    }
                 }
             }
         }
         .padding(11)
-        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: area.levels.count > 6 ? 158 : 112, alignment: .leading)
         .background(Color.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(colors[index % colors.count].opacity(0.22), lineWidth: 1))
     }
