@@ -3,6 +3,7 @@ import WebKit
 
 struct AccountView: View {
     @State private var email = ""
+    @FocusState private var emailFieldIsFocused: Bool
     @State private var code = ""
     @State private var codeRequested = false
     @State private var message = "Účty používají stejný Supabase projekt jako webová osmisměrka."
@@ -27,15 +28,19 @@ struct AccountView: View {
 
             Section("Stávající účet") {
                 TextField("E-mail", text: $email)
+                    .focused($emailFieldIsFocused)
                     .keyboardType(.emailAddress)
                     .textContentType(.emailAddress)
                     .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .textFieldStyle(.plain)
+                    .autocorrectionDisabled(true)
+                    .textFieldStyle(.roundedBorder)
                     .submitLabel(.done)
-                    .frame(minHeight: 44)
                     .disabled(isWorking || codeRequested)
+                    .accessibilityLabel("E-mail")
                     .accessibilityIdentifier("account.email")
+                    .onSubmit {
+                        emailFieldIsFocused = false
+                    }
 
                 if codeRequested {
                     TextField("Jednorázový kód", text: $code)
