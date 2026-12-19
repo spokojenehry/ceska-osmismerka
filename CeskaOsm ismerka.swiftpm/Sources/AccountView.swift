@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UIKit
 
 struct AccountView: View {
     @State private var email = ""
@@ -8,7 +9,6 @@ struct AccountView: View {
     @State private var message = "Účty používají stejný Supabase projekt jako webová osmisměrka."
     @State private var isWorking = false
     @State private var captchaAction: CaptchaAction?
-    @FocusState private var emailFocused: Bool
 
     private var normalizedEmail: String {
         email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -19,7 +19,6 @@ struct AccountView: View {
             Section("Pokračovat jako host") {
                 Text("Hostovský účet se uloží do stejného systému jako na webu. Rozehrané úrovně se pak mohou synchronizovat mezi zařízeními.")
                 Button {
-                    emailFocused = false
                     captchaAction = .guest
                 } label: {
                     Label("Vytvořit / obnovit hostovský účet", systemImage: "person.crop.circle.badge.checkmark")
@@ -28,15 +27,8 @@ struct AccountView: View {
             }
 
             Section("Stávající účet") {
-                TextField("E-mail", text: $email)
-                    .focused($emailFocused)
-                    .keyboardType(.emailAddress)
-                    .textContentType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .textFieldStyle(.roundedBorder)
-                    .submitLabel(.done)
-                    .disabled(isWorking || codeRequested)
+                EmailAddressField(text: $email, isEnabled: !isWorking && !codeRequested)
+                    .frame(height: 38)
                     .accessibilityIdentifier("account.email")
 
                 if codeRequested {
@@ -51,7 +43,6 @@ struct AccountView: View {
                     .disabled(isWorking || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } else {
                     Button("Poslat přihlašovací kód") {
-                        emailFocused = false
                         captchaAction = .email
                     }
                     .disabled(isWorking || !normalizedEmail.contains("@") || !normalizedEmail.contains("."))
@@ -125,6 +116,53 @@ struct AccountView: View {
             code = ""
         } catch {
             message = error.localizedDescription
+        }
+    }
+}
+
+
+/// UIKit-backed email input: reliable software keyboard and hardware-keyboard
+/// input in Swift Playgrounds on iPad, while keeping the value SwiftUI-bound.
+private struct EmailAddressField: UIViewRepresentable {
+    @Binding var text: String
+    let isEnabled: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField(frame: .zero)
+        field.borderStyle = .roundedRect
+        field.placeholder = "E-mail"
+        field.keyboardType = .emailAddress
+        field.textContentType = .emailAddress
+        field.autocapitalizationType = .none
+        field.autocorrectionType = .no
+        field.returnKeyType = .done
+        field.clearButtonMode = .whileEditing
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        field.text = text
+        field.isEnabled = isEnabled
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        if field.text != text { field.text = text }
+        field.isEnabled = isEnabled
+        context.coordinator.parent = self
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: EmailAddressField
+        init(_ parent: EmailAddressField) { self.parent = parent }
+
+        @objc func changed(_ sender: UITextField) {
+            parent.text = sender.text ?? ""
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            textField.resignFirstResponder()
+            return true
         }
     }
 }
