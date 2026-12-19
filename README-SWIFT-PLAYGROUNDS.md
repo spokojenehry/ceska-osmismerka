@@ -13,6 +13,8 @@ Nativní SwiftUI klient pro iPad a iPhone. Projekt je veden na samostatné vývo
 - Sdílené RPC kontrakty `save_game_session` a `submit_level_result`.
 - JSON herního stavu odpovídající webu: `board`, `found`, `mistakes`, `lines`, `levelId`, `updatedAt`.
 - E-mailové OTP přihlášení bez veřejného vytváření účtů a anonymní hostovské přihlášení.
+- E-mailové pole má explicitní focus/accessibility nastavení a vlastní validaci.
+- Turnstile HTML je vložené přímo do aplikace; aplikace už nenačítá neexistující `native-captcha.html` z GitHub Pages.
 - Katalog je vložený do Swift zdrojového souboru, aby načítání nebylo závislé na resource bundle accessor.
 
 ## Otevření na iPadu
@@ -36,7 +38,7 @@ Projekt nevyžaduje stahování externích Swift balíčků.
 ## Co ještě vyžaduje ověření na zařízení
 
 - Projekt zde nelze sestavit proti iPadOS SDK ani spustit v runtime Swift Playgrounds. Úspěšný build proto zatím není potvrzen.
-- Turnstile stránka `native-captcha.html` musí být publikována na hostname, který je nastavený v aplikaci; zatím není součástí produkčního nasazení.
+- Turnstile je nyní načítán z HTML vloženého v aplikaci s `michapoko.github.io` jako base URL, aby se odstranila závislost na neexistující GitHub Pages stránce. Je nutné ověřit na iPadu, že Cloudflare přijme token z WKWebView a že Supabase ověření projde.
 - Přihlášení, obnova tokenu, RLS a cloudová synchronizace musí projít end-to-end testem na skutečném zařízení.
 - Při přihlášení existujícího účtu z anonymní relace se zatím automaticky nepřevádí guest data do účtu. To je samostatná migrační funkce, kterou je nutné doplnit podle webového toku.
 - Nativní obrazovka výběru úrovní je zatím seznam, nikoli původní grafická mapa webové hry.
