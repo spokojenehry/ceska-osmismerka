@@ -4,7 +4,6 @@ import WebKit
 
 struct AccountView: View {
     @State private var email = ""
-    @State private var showInputDiagnostic = false
     @FocusState private var emailFieldIsFocused: Bool
     @State private var code = ""
     @State private var codeRequested = false
@@ -19,14 +18,6 @@ struct AccountView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Button {
-                    showInputDiagnostic = true
-                } label: {
-                    Label("Diagnostika zadávání textu", systemImage: "keyboard")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.borderedProminent)
-
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Pokračovat jako host")
                         .font(.headline)
@@ -137,9 +128,6 @@ struct AccountView: View {
                 captchaAction = nil
             }
             .ignoresSafeArea(edges: .bottom)
-        }
-        .sheet(isPresented: $showInputDiagnostic) {
-            InputDiagnosticView()
         }
     }
 
@@ -260,31 +248,5 @@ private struct TurnstileWebView: UIViewRepresentable {
             guard let token = message.body as? String, !token.isEmpty, token != "expired" else { return }
             DispatchQueue.main.async { self.onToken(token) }
         }
-    }
-}
-
-/// Temporary isolated test: no ScrollView, Form, NavigationLink or FocusState.
-private struct InputDiagnosticView: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var value = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Test zadávání textu").font(.title2.bold())
-            Text("Klepni do pole a zkus napsat několik znaků. Ověř také hardwarovou klávesnici.")
-                .fixedSize(horizontal: false, vertical: true)
-            TextField("Sem napiš třeba ABC123", text: $value)
-                .textFieldStyle(.roundedBorder)
-                .font(.title3)
-                .padding(.vertical, 12)
-            Text("Zachycený text: \(value.isEmpty ? "— zatím nic —" : value)")
-                .font(.headline)
-                .textSelection(.enabled)
-            Spacer()
-            Button("Zavřít") { dismiss() }.frame(maxWidth: .infinity)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemBackground))
     }
 }
